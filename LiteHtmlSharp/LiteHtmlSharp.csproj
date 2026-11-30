@@ -1,19 +1,80 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
-    <RootNamespace>LiteHtmlSharp</RootNamespace>
-    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <Description>LiteHtmlSharp is a C# cross-platform library for HTML/CSS(2/3) visualization - self contained, fast and small</Description>
-    <PackageTags>litehtml litehtmlsharp html render</PackageTags>
-    <PackageLicenseExpression>BSD-3-Clause</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/PingmanTools/LiteHtmlSharp/</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/PingmanTools/LiteHtmlSharp/</RepositoryUrl>
-    <Authors>Matthew Little</Authors>
-    <Company>Pingman Tools</Company>
-    <Product />
-    <PackageId>LiteHtmlSharp</PackageId>
-    <Version>2.0.7</Version>
-  </PropertyGroup>
+	<PropertyGroup>
+		<TargetFrameworks>net10.0</TargetFrameworks>
+		<RootNamespace>LiteHtmlSharp</RootNamespace>
+		<ImplicitUsings>true</ImplicitUsings>
+		<Nullable>annotations</Nullable>
+		<IsAotCompatible>true</IsAotCompatible>
+		<PublishAot>true</PublishAot>
+		<GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+		<Description>Cross-platform C# bindings for litehtml</Description>
+		<PackageTags>litehtml litehtmlsharp html render</PackageTags>
+		<PackageLicenseExpression>BSD-3-Clause</PackageLicenseExpression>
+		<PackageProjectUrl>https://github.com/vlOd2/LiteHtmlSharp</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/vlOd2/LiteHtmlSharp</RepositoryUrl>
+		<Authors>vlOd</Authors>
+		<PackageId>vlOd.LiteHtmlSharp</PackageId>
+		<Version>1.0.0</Version>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<EffectiveRid Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</EffectiveRid>
+		<EffectiveRid Condition="'$(EffectiveRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</EffectiveRid>
+		<!--<RidArch>$(EffectiveRid.Split('-')[1])</RidArch>-->
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != ''">
+		<DirectPInvoke Include="LiteHtmlLib" />
+
+		<NativeLibrary
+			Include="$(MSBuildProjectDirectory)\..\runtimes\win-x86\native\LiteHtmlLib_static.lib"
+			Condition="$(EffectiveRid.StartsWith('win-x86'))" />
+		
+		<NativeLibrary 
+			Include="$(MSBuildProjectDirectory)\..\runtimes\win-x64\native\LiteHtmlLib_static.lib"
+			Condition="$(EffectiveRid.StartsWith('win-x64'))" />
+
+		<NativeLibrary
+			Include="$(MSBuildProjectDirectory)\..\runtimes\win-arm64\native\LiteHtmlLib_static.lib"
+			Condition="$(EffectiveRid.StartsWith('win-arm64'))" />
+
+		<NativeLibrary 
+			Include="$(MSBuildProjectDirectory)\..\runtimes\linux-x64\native\liblitehtml.a"
+			Condition="$(EffectiveRid.StartsWith('linux-x64'))" />
+
+		<NativeLibrary
+			Include="$(MSBuildProjectDirectory)\..\runtimes\linux-arm64\native\liblitehtml.a"
+			Condition="$(EffectiveRid.StartsWith('linux-arm64'))" />
+
+		<LinkerArg Include="-lstdc++" Condition="$(EffectiveRid.StartsWith('linux'))" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- copy all natives (nuget structure) -->
+		<ContentWithTargetPath Include="$(MSBuildProjectDirectory)\..\runtimes\**\*.*">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<TargetPath>runtimes\%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
+		</ContentWithTargetPath>
+
+		<!-- copy exact platform and arch match -->
+		<!--
+		<ContentWithTargetPath Include="$(MSBuildProjectDirectory)\..\runtimes\$(EffectiveRid)\**\*.*">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<TargetPath>%(Filename)%(Extension)</TargetPath>
+		</ContentWithTargetPath>
+		-->
+
+		<!-- copy all platforms for arch -->
+		<!--
+		<ContentWithTargetPath Include="$(MSBuildProjectDirectory)\..\runtimes\*-$(RidArch)\**\*.*">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<TargetPath>%(Filename)%(Extension)</TargetPath>
+		</ContentWithTargetPath>
+		-->
+
+		<!-- package natives in package -->
+		<None Include="$(MSBuildProjectDirectory)\..\runtimes\**\*.*" Pack="true" PackagePath="runtimes" />
+	</ItemGroup>
 
 </Project>

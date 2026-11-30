@@ -8,7 +8,5 @@
   <Folder Name="/Solution Items/">
     <File Path=".editorconfig" />
   </Folder>
-  <Project Path="LiteHtmlLib/LiteHtmlLib.vcxproj" Id="2e1f5b1e-430b-4fff-963c-92229154f261" />
-  <Project Path="LiteHtmlSharp.Shared/LiteHtmlSharp.Shared.shproj" />
   <Project Path="LiteHtmlSharp/LiteHtmlSharp.csproj" />
 </Solution>

@@ -9,18 +9,31 @@ import subprocess
 import sys
 from pathlib import Path
 
-
 SOURCE_DIR = Path(__file__).resolve().parent
-
 
 def command_exists(name):
     return shutil.which(name) is not None
-
 
 def run(command):
     print("+", subprocess.list2cmdline([str(part) for part in command]), flush=True)
     subprocess.run(command, check=True)
 
+def host_architecture(windows):
+    machine = platform.machine()
+    arch = {
+        "i386": "x86",
+        "i686": "x86",
+        "x86": "x86",
+        "x86_64": "x64",
+        "amd64": "x64",
+        "aarch64": "arm64",
+        "arm64": "arm64"
+    }.get(machine.lower())
+    if windows and arch not in ("x86", "x64", "arm64"):
+        raise ValueError(f"Unsupported Windows architecture: {arch or machine}")
+    if not windows and arch not in ("x64", "arm64"):
+        raise ValueError(f"Unsupported Linux architecture: {arch or machine}")
+    return arch
 
 def windows_configuration(toolchain, arch):
     arch_settings = {
@@ -74,40 +87,24 @@ def windows_configuration(toolchain, arch):
 
     return configure
 
-
-def linux_architecture(requested_arch):
-    if requested_arch:
-        arch = requested_arch.lower()
-    elif os.environ.get("TARGET_ARCH"):
-        arch = os.environ["TARGET_ARCH"].lower()
-    elif "aarch64" in os.environ.get("CXX", "").lower():
-        arch = "arm64"
-    else:
-        machine = platform.machine().lower()
-        arch = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64", "arm64": "arm64"}.get(machine)
-
-    if arch not in ("x64", "arm64"):
-        raise ValueError(f"Unsupported Linux architecture: {arch or platform.machine()}")
-    return arch
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--toolchain", choices=("msvc", "clang"), help="Windows toolchain (auto-detected by default)")
-    parser.add_argument("--arch", help="Target architecture (defaults to the native architecture)")
+    parser.add_argument("--toolchain", choices=("msvc", "clang"), help="Toolchain (Windows only)")
     parser.add_argument("--clean", action="store_true", help="Remove the build directory and exit")
     parser.add_argument("--clean-build", action="store_true", help="Remove the build directory and run a fresh build")
+    parser.add_argument("--config-only", action="store_true", help="Do not run build or install")
+    parser.add_argument("--build-only", action="store_true", help="Do not run install")
     args = parser.parse_args()
 
     if sys.platform == "win32":
         platform_name = "win"
-        arch = (args.arch or "x64").lower()
+        arch = host_architecture(True)
         configure = windows_configuration(args.toolchain, arch)
     elif sys.platform.startswith("linux"):
         if args.toolchain:
             parser.error("--toolchain is only supported on Windows")
         platform_name = "linux"
-        arch = linux_architecture(args.arch)
+        arch = host_architecture(False)
         configure = [
             "cmake",
             "-S",
@@ -128,12 +125,19 @@ def main():
 
     build_dir.parent.mkdir(parents=True, exist_ok=True)
     configure[configure.index("-S") + 2 : configure.index("-S") + 2] = ["-B", str(build_dir)]
+    
     run(configure)
+    
+    if args.config_only:
+        return
+    
     run(["cmake", "--build", str(build_dir), "--config", "Release", "--parallel"])
-    run(["cmake", "--install", str(build_dir), "--config", "Release"])
-
     print(f"Build complete: {build_dir}")
-
+    
+    if args.build_only:
+        return
+    
+    run(["cmake", "--install", str(build_dir), "--config", "Release"])
 
 if __name__ == "__main__":
     try:
