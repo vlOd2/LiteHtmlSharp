@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> This information is outdated and no longer applies in this fork, it will be rewritten at some point
+
 # LiteHTMLSharp Development Guide
 
 ## Local Development Setup
