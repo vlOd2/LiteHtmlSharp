@@ -252,9 +252,7 @@ paket-files/
 *.sln.iml
 
 
-LiteHtmlLib/build/CMakeFiles
-LiteHtmlLib/lib_so/build*/
-LiteHtmlLib/lib_dll/build*/
+LiteHtmlLib/builds/
 bin
 obj
 Win32

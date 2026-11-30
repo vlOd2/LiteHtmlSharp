@@ -115,20 +115,19 @@ add_library(${STATIC_TARGET} STATIC ${ALL_SOURCES})
 
 foreach(target IN ITEMS ${SHARED_TARGET} ${STATIC_TARGET})
     target_include_directories(${target} PRIVATE ${LITEHTML_INCLUDE_DIRS})
-    target_compile_definitions(${target} PRIVATE LITEHTML_UTF8)
 	
 	if(WIN32)
+		if(NOT MINGW)
+			target_include_directories(${target} PRIVATE "${LITEHTML_LIB_DIR}/compat")
+		endif()
+	
 		target_compile_definitions(${target} PRIVATE 
 			_WIN32 
 			WIN32
+			LITEHTML_UTF8
 		)
 	endif()
 endforeach()
-
-if(WIN32 AND NOT MINGW)
-    target_include_directories(${SHARED_TARGET} PRIVATE "${LITEHTML_LIB_DIR}/lib_dll/compat")
-    target_include_directories(${STATIC_TARGET} PRIVATE "${LITEHTML_LIB_DIR}/lib_dll/compat")
-endif()
 
 target_compile_definitions(${STATIC_TARGET} PRIVATE LITEHTML_STATIC)
 
@@ -184,43 +183,36 @@ else()
         PREFIX "lib"
         SUFFIX ".a"
     )
-endif()
 
-if(UNIX)
-    target_compile_options(${SHARED_TARGET} PRIVATE
-        $<$<COMPILE_LANGUAGE:CXX>:-O3;-fPIC>
-        $<$<COMPILE_LANGUAGE:C>:-O3;-fPIC>
-    )
-    target_compile_options(${STATIC_TARGET} PRIVATE
-        $<$<COMPILE_LANGUAGE:CXX>:-O3;-fPIC>
-        $<$<COMPILE_LANGUAGE:C>:-O3;-fPIC>
-    )
-    target_link_libraries(${SHARED_TARGET} PRIVATE m)
-endif()
-
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    foreach(target IN ITEMS ${SHARED_TARGET} ${STATIC_TARGET})
+	foreach(target IN ITEMS ${SHARED_TARGET} ${STATIC_TARGET})
         target_compile_options(${target} PRIVATE
-            "$<$<COMPILE_LANGUAGE:CXX>:-include>"
-            "$<$<COMPILE_LANGUAGE:CXX>:cstdint>"
+			"$<$<COMPILE_LANGUAGE:CXX>:-O3;-fPIC>"
+			"$<$<COMPILE_LANGUAGE:CXX>:-include>"
+			"$<$<COMPILE_LANGUAGE:CXX>:cstdint>"
+			"$<$<COMPILE_LANGUAGE:C>:-O3;-fPIC>"
         )
     endforeach()
+	
+	target_link_libraries(${SHARED_TARGET} PRIVATE m)
 endif()
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(WIN32)
+    set(NATIVE_RUNTIME_DIR "${LITEHTML_ROOT_DIR}/runtimes/win-${NATIVE_ARCH}/native")
+
+	# don't need the .lib from shared as it's only used via p/invoke
+    install(TARGETS ${SHARED_TARGET}
+        RUNTIME DESTINATION "${NATIVE_RUNTIME_DIR}"
+    )
+    install(TARGETS ${STATIC_TARGET}
+        ARCHIVE DESTINATION "${NATIVE_RUNTIME_DIR}"
+    )
+else()
     set(NATIVE_RUNTIME_DIR "${LITEHTML_ROOT_DIR}/runtimes/linux-${NATIVE_ARCH}/native")
 
     install(TARGETS ${SHARED_TARGET}
         LIBRARY DESTINATION "${NATIVE_RUNTIME_DIR}"
     )
     install(TARGETS ${STATIC_TARGET}
-        ARCHIVE DESTINATION "${NATIVE_RUNTIME_DIR}"
-    )
-elseif(WIN32)
-    set(NATIVE_RUNTIME_DIR "${LITEHTML_ROOT_DIR}/runtimes/win-${NATIVE_ARCH}/native")
-
-    install(TARGETS ${SHARED_TARGET} ${STATIC_TARGET}
-        RUNTIME DESTINATION "${NATIVE_RUNTIME_DIR}"
         ARCHIVE DESTINATION "${NATIVE_RUNTIME_DIR}"
     )
 endif()

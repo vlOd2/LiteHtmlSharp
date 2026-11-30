@@ -227,9 +227,6 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <Text Include="ReadMe.txt" />
-  </ItemGroup>
-  <ItemGroup>
     <ClInclude Include="..\litehtml\src\attributes.h" />
     <ClInclude Include="..\litehtml\src\background.h" />
     <ClInclude Include="..\litehtml\src\borders.h" />
