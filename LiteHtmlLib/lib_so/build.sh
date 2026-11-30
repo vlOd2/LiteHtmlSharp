@@ -13,13 +13,13 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD_DIR="$SCRIPT_DIR/build"
-INSTALL_FLAG=""
+INSTALL_FLAG=0
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
     case $1 in
         --install)
-            INSTALL_FLAG="--target install"
+            INSTALL_FLAG=1
             shift
             ;;
         --clean)
@@ -35,19 +35,25 @@ while [[ $# -gt 0 ]]; do
 done
 
 # Detect architecture
-ARCH=$(uname -m)
-case $ARCH in
-    x86_64)
-        ARCH_NAME="x64"
-        ;;
-    aarch64|arm64)
-        ARCH_NAME="arm64"
-        ;;
-    *)
-        echo "Unsupported architecture: $ARCH"
-        exit 1
-        ;;
-esac
+if [[ -n "${TARGET_ARCH:-}" ]]; then
+    ARCH_NAME="$TARGET_ARCH"
+elif [[ "${CXX:-}" == *aarch64* ]]; then
+    ARCH_NAME="arm64"
+else
+    ARCH=$(uname -m)
+    case $ARCH in
+        x86_64)
+            ARCH_NAME="x64"
+            ;;
+        aarch64|arm64)
+            ARCH_NAME="arm64"
+            ;;
+        *)
+            echo "Unsupported architecture: $ARCH"
+            exit 1
+            ;;
+    esac
+fi
 
 echo "========================================"
 echo "Building liblitehtml.so for Linux $ARCH_NAME"
@@ -55,17 +61,16 @@ echo "========================================"
 
 # Create build directory
 mkdir -p "$BUILD_DIR"
-cd "$BUILD_DIR"
 
-# Configure
-cmake ..
-
-# Build
-make -j$(nproc)
+# Configure and build through the unified LiteHtmlLib CMake project
+cmake -S "$SCRIPT_DIR/.." -B "$BUILD_DIR" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DTARGET_ARCH="$ARCH_NAME"
+cmake --build "$BUILD_DIR" --parallel "$(nproc)"
 
 # Install if requested
-if [ -n "$INSTALL_FLAG" ]; then
-    make install
+if [[ "$INSTALL_FLAG" == "1" ]]; then
+    cmake --install "$BUILD_DIR"
     echo ""
     echo "Installed to: $SCRIPT_DIR/../../runtimes/linux-$ARCH_NAME/native/"
 fi

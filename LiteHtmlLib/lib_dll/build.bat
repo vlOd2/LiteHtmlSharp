@@ -16,7 +16,7 @@ set "SCRIPT_DIR=%~dp0"
 if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
 
 for %%I in ("%SCRIPT_DIR%\..\..") do set "REPO_ROOT=%%~fI"
-set "SOURCE_DIR=%REPO_ROOT%\LiteHtmlLib\lib_dll"
+set "SOURCE_DIR=%REPO_ROOT%\LiteHtmlLib"
 set "RUNTIMES_DIR=%REPO_ROOT%\runtimes"
 
 set "RAW_TOOLCHAIN=%~1"
@@ -76,7 +76,6 @@ if %errorlevel% neq 0 (
 
 set "BUILD_DIR=%SOURCE_DIR%\build-%TOOLCHAIN%-%ARCH_NAME%"
 set "OUT_DIR=%RUNTIMES_DIR%\win-%ARCH_NAME%\native"
-set "ARTIFACT_DIR=%BUILD_DIR%"
 
 echo ========================================
 echo Building LiteHtmlLib.dll (%TOOLCHAIN%, %ARCH_NAME%)
@@ -96,7 +95,6 @@ if "%TOOLCHAIN%"=="msvc" (
     ) else (
         cmake -S "%SOURCE_DIR%" -B "%BUILD_DIR%" -A %MSVC_ARCH% -DTARGET_ARCH=%ARCH_NAME%
     )
-	set "ARTIFACT_DIR=%ARTIFACT_DIR%\Release"
 ) else (
     set "GENERATOR=Ninja"
     where ninja.exe >nul 2>&1
@@ -143,12 +141,12 @@ if %errorlevel% neq 0 (
 )
 
 set "BUILT_DLL="
-for /r "%ARTIFACT_DIR%" %%F in (LiteHtmlLib.dll) do (
+for /r "%BUILD_DIR%" %%F in (LiteHtmlLib.dll) do (
     if not defined BUILT_DLL set "BUILT_DLL=%%F"
 )
 
 if not defined BUILT_DLL (
-    echo Error: Built LiteHtmlLib.dll not found under %ARTIFACT_DIR%.
+    echo Error: Built LiteHtmlLib.dll not found under %BUILD_DIR%.
     exit /b 1
 )
 
@@ -164,12 +162,12 @@ dir "%OUT_DIR%\LiteHtmlLib.dll"
 
 
 set "BUILT_STATIC_LIB="
-for /r "%ARTIFACT_DIR%" %%F in (LiteHtmlLib_static.lib) do (
+for /r "%BUILD_DIR%" %%F in (LiteHtmlLib_static.lib) do (
     if not defined BUILT_STATIC_LIB set "BUILT_STATIC_LIB=%%F"
 )
 
 if not defined BUILT_STATIC_LIB (
-    echo Error: Built LiteHtmlLib_static.lib not found under %ARTIFACT_DIR%.
+    echo Error: Built LiteHtmlLib_static.lib not found under %BUILD_DIR%.
     exit /b 1
 )
 

@@ -9,4 +9,4 @@ RUN apt-get update \
         dos2unix \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /work
+WORKDIR /workspace
