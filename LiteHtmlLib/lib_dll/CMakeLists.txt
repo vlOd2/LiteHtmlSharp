@@ -2,12 +2,22 @@ cmake_minimum_required(VERSION 3.10)
 
 project(LiteHtmlLib)
 
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 # Detect target architecture from environment or default
 if(NOT DEFINED TARGET_ARCH)
     set(TARGET_ARCH "x64")
 endif()
 
 message(STATUS "Building for Windows ${TARGET_ARCH}")
+
+if(NOT MINGW)
+	add_compile_definitions(
+		WIN32
+		_WIN32
+	)
+endif()
 
 # Compiler-specific flags
 if(MSVC)
@@ -17,9 +27,13 @@ if(MSVC)
     # Use static CRT (/MT) so no runtime dependencies
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
 else()
+	if (CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_CXX_SIMULATE_ID MATCHES "MSVC")
+		set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+	endif()
+
     # MinGW/Clang: static link everything
-    set(CMAKE_CXX_FLAGS "-std=c++11 -O3 -DLITEHTML_UTF8")
-    set(CMAKE_C_FLAGS "-std=c99 -O3")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3 -DLITEHTML_UTF8")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=c99 -O3")
 endif()
 
 # For MinGW, we need to export symbols properly
@@ -95,8 +109,13 @@ include_directories(
     ../../litehtml/include
 )
 
+if(NOT MINGW)
+	include_directories(./compat)
+endif()
+
 # Build shared library (DLL)
 add_library(LiteHtmlLib SHARED ${SOURCE_LITEHTMLLIB} ${SOURCE_LITEHTML} ${SOURCE_GUMBO})
+add_library(LiteHtmlLibStatic STATIC ${SOURCE_LITEHTMLLIB} ${SOURCE_LITEHTML} ${SOURCE_GUMBO})
 
 # Set output name
 set_target_properties(LiteHtmlLib PROPERTIES
@@ -105,12 +124,24 @@ set_target_properties(LiteHtmlLib PROPERTIES
     SUFFIX ".dll"
 )
 
+set_target_properties(LiteHtmlLibStatic PROPERTIES
+    OUTPUT_NAME "LiteHtmlLib_static"
+    PREFIX ""
+    SUFFIX ".lib"
+)
+target_compile_definitions(LiteHtmlLibStatic PRIVATE LITEHTML_STATIC)
+
 # Link libraries
-if(MSVC)
+if(MSVC OR (CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_CXX_SIMULATE_ID MATCHES "MSVC"))
     # MSVC with static CRT needs no extra link flags
 else()
     # MinGW/Clang: link statically so no libc++/libunwind dependencies
     target_link_libraries(LiteHtmlLib
+        -static
+        stdc++
+    )
+	# MinGW/Clang: link statically so no libc++/libunwind dependencies
+    target_link_libraries(LiteHtmlLibStatic
         -static
         stdc++
     )

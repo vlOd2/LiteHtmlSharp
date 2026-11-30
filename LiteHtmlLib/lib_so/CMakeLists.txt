@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.10)
 
-project(litehtml)
+project(LiteHtmlLib)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Detect architecture
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
@@ -12,12 +15,10 @@ endif()
 message(STATUS "Building for Linux ${ARCH_NAME}")
 
 # Compiler flags for Linux
-# Define __declspec(x) as visibility attribute for GCC/Clang (Windows compatibility)
-set(CMAKE_CXX_FLAGS "-std=c++11 -O3 -fPIC -fvisibility=hidden -D'__declspec(x)=__attribute__((visibility(\"default\")))'")
-set(CMAKE_C_FLAGS "-std=c99 -O3 -fPIC -fvisibility=hidden -D'__declspec(x)=__attribute__((visibility(\"default\")))'")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3 -fPIC -fvisibility=hidden")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=c99 -O3 -fPIC -fvisibility=hidden")
 
-
-# Enable position-independent code for shared library
+# Enable position-independent code for shared library and static linking into shared libs
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 # LiteHtmlLib wrapper sources
@@ -83,30 +84,47 @@ set(SOURCE_GUMBO
     ../../../litehtml/src/gumbo/vector.c
 )
 
-# Include directories
-include_directories(
+set(ALL_SOURCES
+    ${SOURCE_LITEHTMLLIB}
+    ${SOURCE_LITEHTML}
+    ${SOURCE_GUMBO}
+)
+
+set(INCLUDE_DIRS
     ../../src
     ../../../litehtml/src
     ../../../litehtml/include
 )
 
-# Build shared library
-add_library(litehtml SHARED ${SOURCE_LITEHTMLLIB} ${SOURCE_LITEHTML} ${SOURCE_GUMBO})
-
-# Set output name without 'lib' prefix duplication
+# Build shared library (liblitehtml.so)
+add_library(litehtml SHARED ${ALL_SOURCES})
+target_include_directories(litehtml PRIVATE ${INCLUDE_DIRS})
 set_target_properties(litehtml PROPERTIES
     OUTPUT_NAME "litehtml"
     PREFIX "lib"
     SUFFIX ".so"
 )
-
-# Link against standard libraries only (no Cairo/GTK needed - Avalonia handles rendering)
-target_link_libraries(litehtml
+target_link_libraries(litehtml PRIVATE
     stdc++
     m
 )
 
-# Install to runtimes directory
+# Build static library (liblitehtml.a)
+add_library(litehtml_static STATIC ${ALL_SOURCES})
+target_include_directories(litehtml_static PRIVATE ${INCLUDE_DIRS})
+set_target_properties(litehtml_static PROPERTIES
+    OUTPUT_NAME "litehtml"
+    PREFIX "lib"
+    SUFFIX ".a"
+)
+
+# Install both shared and static libraries to runtimes directory
+set(NATIVE_RUNTIME_DIR "${CMAKE_SOURCE_DIR}/../../runtimes/linux-${ARCH_NAME}/native")
+
 install(TARGETS litehtml
-    LIBRARY DESTINATION ${CMAKE_SOURCE_DIR}/../../runtimes/linux-${ARCH_NAME}/native
+    LIBRARY DESTINATION "${NATIVE_RUNTIME_DIR}"
+)
+
+install(TARGETS litehtml_static
+    ARCHIVE DESTINATION "${NATIVE_RUNTIME_DIR}"
 )

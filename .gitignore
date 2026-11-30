@@ -274,3 +274,4 @@ LiteHtmlLib.vcxproj.user
 # Claude documentation (local only)
 CLAUDE.md
 
+/runtimes/

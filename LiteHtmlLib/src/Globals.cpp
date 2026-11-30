@@ -11,7 +11,7 @@ void TriggerTestCallback(DocContainer* container, int x, const litehtml::tchar_t
    container->GetCallbacks().TestCallback(x, testString);
 }
 
-__declspec(dllexport) 
+LITEHTML_API 
 void Delete(DocContainer* container)
 {
    auto foundAt = std::find(_containers.begin(), _containers.end(), container);
@@ -22,7 +22,7 @@ void Delete(DocContainer* container)
    delete container;
 }
 
-__declspec(dllexport) void Init(DocumentCalls& docCalls, SetCallbacksFunc initCallbacks)
+LITEHTML_API void Init(DocumentCalls& docCalls, SetCallbacksFunc initCallbacks)
 {
    DocContainer* container = new DocContainer();
    _containers.push_back(container);
@@ -48,7 +48,7 @@ int GetWidthTest(DocContainer* container)
    return container->GetWidth();
 }
 
-__declspec(dllexport)
+LITEHTML_API
 LiteHtmlDiagnostics GetGlobalDiagnostics()
 {
    LiteHtmlDiagnostics diag = {};
