@@ -11,7 +11,7 @@ using Utf8Str = nint;
 
 internal static class PInvoke
 {
-    public const string LIB_FILE = "LiteHtmlLib";
+    public const string LIB_FILE = "litehtml";
 #if AUTO_UTF8
     public const CharSet cs = CharSet.Ansi;
 #else

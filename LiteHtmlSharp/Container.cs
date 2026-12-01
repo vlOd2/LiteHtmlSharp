@@ -14,19 +14,14 @@ public delegate string ImportCssDelegate(string url, string baseurl);
 
 public abstract class Container
 {
-    int _testNumber = 0;
-    string _testText = null;
-
-    Callbacks _callbacks;
-    public Document Document;
-
+    private int _testNumber = 0;
+    private string _testText = null;
+    private Callbacks _callbacks;
+    public Document Document { get; private set; }
     public int ScaleFactor = 1;
-
     public ShouldCreateElementDelegate ShouldCreateElementCallback;
     public CreateElementDelegate CreateElementCallback;
-
     public ImportCssDelegate ImportCssRequest;
-
     public event Action<string> AnchorClicked;
 
 #if !AUTO_UTF8
@@ -43,11 +38,10 @@ public abstract class Container
     string _defaultFontNameCached = null;
 #endif
 
-    public Container(string masterCssData)
+    public Container()
     {
         Document = new Document();
         PInvoke.Init(ref Document.Calls, InitCallbacks);
-        Document.SetMasterCSS(masterCssData);
 #if !FDEBUG
         TestFramework();
 #endif

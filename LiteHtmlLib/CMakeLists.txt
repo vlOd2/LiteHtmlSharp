@@ -145,13 +145,13 @@ set_target_properties(${STATIC_TARGET} PROPERTIES
 
 if(WIN32)
     set_target_properties(${SHARED_TARGET} PROPERTIES
-        OUTPUT_NAME "LiteHtmlLib"
+        OUTPUT_NAME "litehtml"
         PREFIX ""
         SUFFIX ".dll"
         WINDOWS_EXPORT_ALL_SYMBOLS ON
     )
     set_target_properties(${STATIC_TARGET} PROPERTIES
-        OUTPUT_NAME "LiteHtmlLib_static"
+        OUTPUT_NAME "litehtml_static"
         PREFIX ""
         SUFFIX ".lib"
     )

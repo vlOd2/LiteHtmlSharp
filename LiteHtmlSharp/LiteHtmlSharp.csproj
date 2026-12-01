@@ -25,27 +25,17 @@
 	</PropertyGroup>
 
 	<ItemGroup Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != ''">
-		<DirectPInvoke Include="LiteHtmlLib" />
+		<DirectPInvoke Include="litehtml" />
 
-		<NativeLibrary
-			Include="$(MSBuildProjectDirectory)\..\runtimes\win-x86\native\LiteHtmlLib_static.lib"
-			Condition="$(EffectiveRid.StartsWith('win-x86'))" />
+		<NativeLibrary Include="$(MSBuildProjectDirectory)\..\runtimes\win-x86\native\litehtml_static.lib" Condition="$(EffectiveRid.StartsWith('win-x86'))" />
 		
-		<NativeLibrary 
-			Include="$(MSBuildProjectDirectory)\..\runtimes\win-x64\native\LiteHtmlLib_static.lib"
-			Condition="$(EffectiveRid.StartsWith('win-x64'))" />
+		<NativeLibrary Include="$(MSBuildProjectDirectory)\..\runtimes\win-x64\native\litehtml_static.lib" Condition="$(EffectiveRid.StartsWith('win-x64'))" />
 
-		<NativeLibrary
-			Include="$(MSBuildProjectDirectory)\..\runtimes\win-arm64\native\LiteHtmlLib_static.lib"
-			Condition="$(EffectiveRid.StartsWith('win-arm64'))" />
+		<NativeLibrary Include="$(MSBuildProjectDirectory)\..\runtimes\win-arm64\native\litehtml_static.lib" Condition="$(EffectiveRid.StartsWith('win-arm64'))" />
 
-		<NativeLibrary 
-			Include="$(MSBuildProjectDirectory)\..\runtimes\linux-x64\native\liblitehtml.a"
-			Condition="$(EffectiveRid.StartsWith('linux-x64'))" />
+		<NativeLibrary Include="$(MSBuildProjectDirectory)\..\runtimes\linux-x64\native\liblitehtml.a" Condition="$(EffectiveRid.StartsWith('linux-x64'))" />
 
-		<NativeLibrary
-			Include="$(MSBuildProjectDirectory)\..\runtimes\linux-arm64\native\liblitehtml.a"
-			Condition="$(EffectiveRid.StartsWith('linux-arm64'))" />
+		<NativeLibrary Include="$(MSBuildProjectDirectory)\..\runtimes\linux-arm64\native\liblitehtml.a" Condition="$(EffectiveRid.StartsWith('linux-arm64'))" />
 
 		<LinkerArg Include="-lstdc++" Condition="$(EffectiveRid.StartsWith('linux'))" />
 	</ItemGroup>
@@ -75,6 +65,10 @@
 
 		<!-- package natives in package -->
 		<None Include="$(MSBuildProjectDirectory)\..\runtimes\**\*.*" Pack="true" PackagePath="runtimes" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<EmbeddedResource Include="master.css" />
 	</ItemGroup>
 
 </Project>
