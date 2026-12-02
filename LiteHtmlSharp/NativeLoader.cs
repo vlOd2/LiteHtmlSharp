@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace LiteHtmlSharp;
@@ -7,6 +8,8 @@ public class NativeLoader
 {
     static NativeLoader()
     {
+        if (!RuntimeFeature.IsDynamicCodeSupported)
+            return;
         NativeLibrary.SetDllImportResolver(typeof(NativeLoader).Assembly, ResolveDll);
     }
 

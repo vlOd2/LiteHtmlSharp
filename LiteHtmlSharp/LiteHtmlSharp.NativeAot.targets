@@ -1,0 +1,36 @@
+<Project>
+	<PropertyGroup>
+		<_LiteHtmlEffectiveRid Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</_LiteHtmlEffectiveRid>
+		
+		<_LiteHtmlEffectiveRid 
+			Condition="'$(_LiteHtmlEffectiveRid)' == '' and '$(NETCoreSdkRuntimeIdentifier)' != ''">$(NETCoreSdkRuntimeIdentifier)</_LiteHtmlEffectiveRid>
+		
+		<_LiteHtmlRuntimesRoot>$(MSBuildThisFileDirectory)..\runtimes</_LiteHtmlRuntimesRoot>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(PublishAot)' == 'true' and '$(_LiteHtmlEffectiveRid)' != ''">
+		<DirectPInvoke Include="litehtml" />
+
+		<NativeLibrary 
+			Include="$(_LiteHtmlRuntimesRoot)\win-x86\native\litehtml_static.lib" 
+			Condition="'$(_LiteHtmlEffectiveRid)' == 'win-x86'" />
+		
+		<NativeLibrary 
+			Include="$(_LiteHtmlRuntimesRoot)\win-x64\native\litehtml_static.lib" 
+			Condition="'$(_LiteHtmlEffectiveRid)' == 'win-x64'" />
+		
+		<NativeLibrary 
+			Include="$(_LiteHtmlRuntimesRoot)\win-arm64\native\litehtml_static.lib" 
+			Condition="'$(_LiteHtmlEffectiveRid)' == 'win-arm64'" />
+		
+		<NativeLibrary 
+			Include="$(_LiteHtmlRuntimesRoot)\linux-x64\native\liblitehtml.a" 
+			Condition="'$(_LiteHtmlEffectiveRid)' == 'linux-x64'" />
+		
+		<NativeLibrary 
+			Include="$(_LiteHtmlRuntimesRoot)\linux-arm64\native\liblitehtml.a" 
+			Condition="'$(_LiteHtmlEffectiveRid)' == 'linux-arm64'" />
+
+		<LinkerArg Include="-lstdc++" Condition="$(_LiteHtmlEffectiveRid.StartsWith('linux'))" />
+	</ItemGroup>
+</Project>
