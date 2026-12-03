@@ -31,9 +31,8 @@ The following target combinations are supported:
 ### Build requirements (Windows)
 - CMake (`winget install -e --id Kitware.CMake`)
 - Ninja (`winget install -e --id Ninja-build.Ninja`)
-- MinGW (`winget install -e --id MartinStorsjo.LLVM-MinGW.UCRT`)
 - UV (`winget install -e --id astral-sh.uv`)
-- Visual Studio 2026 with C++ workload + any platform specific MSVC support
+- Visual Studio with the C++ workload and target-specific MSVC tools
 
 ### Build requirements (Linux)
 - `build-essential` (Debian, Ubuntu, etc) or equivalent
