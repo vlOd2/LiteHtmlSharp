@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Configure and build LiteHtmlLib for Windows or Linux."""
+"""Configure and build LiteHtmlLib for Windows or Linux targets using MSVC and Zig."""
 
 import argparse
 import os
@@ -10,112 +10,141 @@ import sys
 from pathlib import Path
 
 SOURCE_DIR = Path(__file__).resolve().parent
+TOOLCHAIN_FILE = SOURCE_DIR / "zig-toolchain.cmake"
+ARCHITECTURES = ("x86", "x64", "arm64")
+SUPPORTED_TARGETS = {
+    ("windows", "x86"),
+    ("windows", "x64"),
+    ("windows", "arm64"),
+    ("linux", "x64"),
+    ("linux", "arm64"),
+}
 
-def command_exists(name):
-    return shutil.which(name) is not None
 
-def run(command):
+def run(command, env=None):
     print("+", subprocess.list2cmdline([str(part) for part in command]), flush=True)
-    subprocess.run(command, check=True)
+    subprocess.run(command, check=True, env=env)
 
-def host_architecture(windows):
-    machine = platform.machine()
-    arch = {
+
+def require_zig():
+    zig = shutil.which("zig")
+    if zig is None:
+        raise RuntimeError(
+            "Zig is required for Linux targets but was not found on PATH"
+        )
+
+    version = subprocess.run(
+        [zig, "version"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    print(f"Using Zig {version} ({zig})")
+
+
+def msvc_environment(arch):
+    program_files = os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")
+    vswhere = Path(program_files) / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+    if not vswhere.is_file():
+        raise RuntimeError(f"Could not find Visual Studio locator: {vswhere}")
+
+    installation = subprocess.run(
+        [
+            str(vswhere),
+            "-latest",
+            "-products",
+            "*",
+            "-requires",
+            "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+            "-property",
+            "installationPath",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    if not installation:
+        raise RuntimeError("Visual Studio with the C++ build tools is required for Windows targets")
+
+    vcvarsall = Path(installation) / "VC" / "Auxiliary" / "Build" / "vcvarsall.bat"
+    if not vcvarsall.is_file():
+        raise RuntimeError(f"Could not find Visual Studio environment setup: {vcvarsall}")
+
+    target_arch = {
+        "x86": "x64_x86",
+        "x64": "x64",
+        "arm64": "x64_arm64",
+    }[arch]
+    setup_env = os.environ.copy()
+    setup_env["PATH"] = f"{vswhere.parent}{os.pathsep}{setup_env.get('PATH', '')}"
+    result = subprocess.run(
+        f'call "{vcvarsall}" {target_arch} >nul && set',
+        shell=True,
+        env=setup_env,
+        capture_output=True,
+        text=True,
+        encoding="mbcs",
+        errors="replace",
+    )
+    if result.returncode:
+        raise RuntimeError(f"Failed to initialize MSVC environment: {result.stderr.strip()}")
+
+    env = os.environ.copy()
+    for line in result.stdout.splitlines():
+        key, separator, value = line.partition("=")
+        if separator and key:
+            env[key] = value
+
+    tools_install = env.get("VCToolsInstallDir")
+    if not tools_install:
+        raise RuntimeError("Visual Studio did not set VCToolsInstallDir")
+    tools_dir = Path(tools_install)
+    compiler = tools_dir / "bin" / "Hostx64" / arch / "cl.exe"
+    if not compiler.is_file():
+        raise RuntimeError(
+            f"MSVC {arch} compiler is not installed ({compiler}); "
+            f"add the {arch} C++ build tools in Visual Studio Installer"
+        )
+    return env
+
+
+def host_target():
+    system = platform.system().lower()
+    if system not in ("windows", "linux"):
+        raise ValueError(f"Unsupported host operating system: {system}")
+
+    machine = platform.machine().lower()
+    architecture = {
         "i386": "x86",
         "i686": "x86",
         "x86": "x86",
         "x86_64": "x64",
         "amd64": "x64",
         "aarch64": "arm64",
-        "arm64": "arm64"
-    }.get(machine.lower())
-    if windows and arch not in ("x86", "x64", "arm64"):
-        raise ValueError(f"Unsupported Windows architecture: {arch or machine}")
-    if not windows and arch not in ("x64", "arm64"):
-        raise ValueError(f"Unsupported Linux architecture: {arch or machine}")
-    return arch
+        "arm64": "arm64",
+    }.get(machine)
+    if architecture is None:
+        raise ValueError(f"Unsupported host architecture: {machine}")
+    return system, architecture
 
-def windows_configuration(toolchain, arch):
-    arch_settings = {
-        "x64": ("x64", "x86_64-pc-windows-msvc", "x86_64-w64-mingw32"),
-        "x86": ("Win32", "i686-pc-windows-msvc", "i686-w64-mingw32"),
-        "arm64": ("ARM64", "aarch64-pc-windows-msvc", "aarch64-w64-mingw32"),
-    }
-    if arch not in arch_settings:
-        raise ValueError(f"Unsupported Windows architecture: {arch}")
-
-    msvc_arch, clang_target, mingw_prefix = arch_settings[arch]
-    toolchain = toolchain or ("msvc" if command_exists("cl.exe") else "clang")
-    if toolchain not in ("msvc", "clang"):
-        raise ValueError(f"Unsupported Windows toolchain: {toolchain}")
-
-    configure = ["cmake", "-S", str(SOURCE_DIR)]
-    if toolchain == "msvc":
-        if command_exists("cl.exe"):
-            generator = "Ninja" if command_exists("ninja.exe") else "NMake Makefiles"
-            configure += ["-G", generator, "-DCMAKE_BUILD_TYPE=Release"]
-        else:
-            configure += ["-A", msvc_arch]
-        configure += [f"-DTARGET_ARCH={arch}"]
-    else:
-        generator = "Ninja" if command_exists("ninja.exe") else "MinGW Makefiles"
-        configure += ["-G", generator, "-DCMAKE_BUILD_TYPE=Release", f"-DTARGET_ARCH={arch}"]
-
-        if command_exists("clang.exe") and command_exists("clang++.exe"):
-            c_compiler = shutil.which("clang.exe")
-            cxx_compiler = shutil.which("clang++.exe")
-            target_flags = f"--target={clang_target}"
-            configure += [
-                f"-DCMAKE_C_COMPILER={c_compiler}",
-                f"-DCMAKE_CXX_COMPILER={cxx_compiler}",
-                f"-DCMAKE_C_FLAGS={target_flags}",
-                f"-DCMAKE_CXX_FLAGS={target_flags}",
-            ]
-        else:
-            c_compiler = shutil.which(f"{mingw_prefix}-clang.exe")
-            cxx_compiler = shutil.which(f"{mingw_prefix}-clang++.exe")
-            if not c_compiler or not cxx_compiler:
-                raise RuntimeError(
-                    "Could not find clang.exe/clang++.exe or "
-                    f"{mingw_prefix}-clang.exe/{mingw_prefix}-clang++.exe in PATH"
-                )
-            configure += [
-                "-DCMAKE_SYSTEM_NAME=Windows",
-                f"-DCMAKE_C_COMPILER={c_compiler}",
-                f"-DCMAKE_CXX_COMPILER={cxx_compiler}",
-            ]
-
-    return configure
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--toolchain", choices=("msvc", "clang"), help="Toolchain (Windows only)")
-    parser.add_argument("--clean", action="store_true", help="Remove the build directory and exit")
-    parser.add_argument("--clean-build", action="store_true", help="Remove the build directory and run a fresh build")
-    parser.add_argument("--config-only", action="store_true", help="Do not run build or install")
-    parser.add_argument("--build-only", action="store_true", help="Do not run install")
+    parser.add_argument("--os", choices=("windows", "linux"), help="Target operating system")
+    parser.add_argument("--arch", choices=ARCHITECTURES, help="Target architecture")
+    parser.add_argument("--clean", action="store_true", help="Remove the target build directory and exit")
+    parser.add_argument("--clean-build", action="store_true", help="Clean and rebuild the target")
+    parser.add_argument("--config-only", action="store_true", help="Configure without building or installing")
+    parser.add_argument("--build-only", action="store_true", help="Build without installing")
     args = parser.parse_args()
 
-    if sys.platform == "win32":
-        platform_name = "win"
-        arch = host_architecture(True)
-        configure = windows_configuration(args.toolchain, arch)
-    elif sys.platform.startswith("linux"):
-        if args.toolchain:
-            parser.error("--toolchain is only supported on Windows")
-        platform_name = "linux"
-        arch = host_architecture(False)
-        configure = [
-            "cmake",
-            "-S",
-            str(SOURCE_DIR),
-            "-DCMAKE_BUILD_TYPE=Release",
-            f"-DTARGET_ARCH={arch}",
-        ]
-    else:
-        parser.error(f"Unsupported platform: {sys.platform}")
+    default_os, default_arch = host_target() if args.os is None or args.arch is None else (None, None)
+    target_os = args.os or default_os
+    target_arch = args.arch or default_arch
+    if (target_os, target_arch) not in SUPPORTED_TARGETS:
+        parser.error(f"Unsupported target: {target_os}-{target_arch}")
 
-    build_dir = SOURCE_DIR / "builds" / f"{platform_name}-{arch}"
+    build_dir = SOURCE_DIR / "builds" / f"{target_os}-{target_arch}"
     if args.clean or args.clean_build:
         if build_dir.exists():
             shutil.rmtree(build_dir)
@@ -123,21 +152,51 @@ def main():
         if args.clean:
             return
 
-    build_dir.parent.mkdir(parents=True, exist_ok=True)
-    configure[configure.index("-S") + 2 : configure.index("-S") + 2] = ["-B", str(build_dir)]
-    
-    run(configure)
-    
+    host_os = platform.system().lower()
+    if target_os == "windows" and host_os != "windows":
+        parser.error(
+            "Windows targets require a Windows host with Visual Studio; "
+            "Windows cross-compiling with Zig is not verified"
+        )
+
+    build_env = None
+    configure = [
+        "cmake",
+        "-S",
+        str(SOURCE_DIR),
+        "-B",
+        str(build_dir),
+        "-G",
+        "Ninja",
+        f"-DLITEHTML_TARGET_ARCH={target_arch}",
+        "-DCMAKE_BUILD_TYPE=Release",
+    ]
+
+    if target_os == "windows" and host_os == "windows":
+        build_env = msvc_environment(target_arch)
+        configure.extend([
+            "-DCMAKE_C_COMPILER=cl.exe",
+            "-DCMAKE_CXX_COMPILER=cl.exe",
+            "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>",
+        ])
+    else:
+        require_zig()
+        configure.extend([
+            f"-DCMAKE_TOOLCHAIN_FILE={TOOLCHAIN_FILE}",
+            f"-DLITEHTML_TARGET_OS={target_os}",
+        ])
+
+    run(configure, env=build_env)
+
     if args.config_only:
         return
-    
-    run(["cmake", "--build", str(build_dir), "--config", "Release", "--parallel"])
+
+    run(["cmake", "--build", str(build_dir), "--parallel"], env=build_env)
     print(f"Build complete: {build_dir}")
-    
-    if args.build_only:
-        return
-    
-    run(["cmake", "--install", str(build_dir), "--config", "Release"])
+
+    if not args.build_only:
+        run(["cmake", "--install", str(build_dir)], env=build_env)
+
 
 if __name__ == "__main__":
     try:

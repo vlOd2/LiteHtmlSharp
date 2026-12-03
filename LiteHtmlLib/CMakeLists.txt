@@ -14,14 +14,18 @@ set(LITEHTML_LIB_DIR "${CMAKE_CURRENT_LIST_DIR}")
 set(LITEHTML_ROOT_DIR "${LITEHTML_LIB_DIR}/..")
 set(LITEHTML_ENGINE_DIR "${LITEHTML_ROOT_DIR}/litehtml")
 
-#if(DEFINED TARGET_ARCH)
-#    set(NATIVE_ARCH "${TARGET_ARCH}")
-#else
-
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64|AARCH64|ARM64")
-    set(NATIVE_ARCH "arm64")
-else()
-    set(NATIVE_ARCH "x64")
+set(LITEHTML_TARGET_ARCH "" CACHE STRING "Target architecture (x86, x64, or arm64)")
+if(NOT LITEHTML_TARGET_ARCH)
+    string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" SYSTEM_PROCESSOR_LOWER)
+    if(SYSTEM_PROCESSOR_LOWER MATCHES "^(x86_64|amd64)$")
+        set(LITEHTML_TARGET_ARCH "x64")
+    elseif(SYSTEM_PROCESSOR_LOWER MATCHES "^(aarch64|arm64)$")
+        set(LITEHTML_TARGET_ARCH "arm64")
+    elseif(SYSTEM_PROCESSOR_LOWER MATCHES "^(x86|i[3-6]86)$")
+        set(LITEHTML_TARGET_ARCH "x86")
+    else()
+        message(FATAL_ERROR "Unsupported target processor: ${CMAKE_SYSTEM_PROCESSOR}")
+    endif()
 endif()
 
 set(SOURCE_LITEHTMLLIB
@@ -97,17 +101,25 @@ set(LITEHTML_INCLUDE_DIRS
 )
 
 if(WIN32)
-    message(STATUS "Building LiteHtmlLib for Windows ${NATIVE_ARCH}")
+    if(NOT LITEHTML_TARGET_ARCH MATCHES "^(x86|x64|arm64)$")
+        message(FATAL_ERROR "Unsupported Windows architecture: ${LITEHTML_TARGET_ARCH}")
+    endif()
+    message(STATUS "Building LiteHtmlLib for Windows ${LITEHTML_TARGET_ARCH}")
     set(SHARED_TARGET LiteHtmlLib)
     set(STATIC_TARGET LiteHtmlLibStatic)
 
     if(MSVC OR (CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_CXX_SIMULATE_ID MATCHES "MSVC"))
         set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     endif()
-else()
-    message(STATUS "Building LiteHtmlLib for ${CMAKE_SYSTEM_NAME} ${NATIVE_ARCH}")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    if(NOT LITEHTML_TARGET_ARCH MATCHES "^(x64|arm64)$")
+        message(FATAL_ERROR "Unsupported Linux architecture: ${LITEHTML_TARGET_ARCH}")
+    endif()
+    message(STATUS "Building LiteHtmlLib for Linux ${LITEHTML_TARGET_ARCH}")
     set(SHARED_TARGET litehtml)
     set(STATIC_TARGET litehtml_static)
+else()
+    message(FATAL_ERROR "Unsupported target operating system: ${CMAKE_SYSTEM_NAME}")
 endif()
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -148,7 +160,6 @@ if(WIN32)
         OUTPUT_NAME "litehtml"
         PREFIX ""
         SUFFIX ".dll"
-        WINDOWS_EXPORT_ALL_SYMBOLS ON
     )
     set_target_properties(${STATIC_TARGET} PROPERTIES
         OUTPUT_NAME "litehtml_static"
@@ -199,7 +210,7 @@ else()
 endif()
 
 if(WIN32)
-    set(NATIVE_RUNTIME_DIR "${LITEHTML_ROOT_DIR}/runtimes/win-${NATIVE_ARCH}/native")
+    set(NATIVE_RUNTIME_DIR "${LITEHTML_ROOT_DIR}/runtimes/win-${LITEHTML_TARGET_ARCH}/native")
 
 	# don't need the .lib from shared as it's only used via p/invoke
     install(TARGETS ${SHARED_TARGET}
@@ -209,7 +220,7 @@ if(WIN32)
         ARCHIVE DESTINATION "${NATIVE_RUNTIME_DIR}"
     )
 else()
-    set(NATIVE_RUNTIME_DIR "${LITEHTML_ROOT_DIR}/runtimes/linux-${NATIVE_ARCH}/native")
+    set(NATIVE_RUNTIME_DIR "${LITEHTML_ROOT_DIR}/runtimes/linux-${LITEHTML_TARGET_ARCH}/native")
 
     install(TARGETS ${SHARED_TARGET}
         LIBRARY DESTINATION "${NATIVE_RUNTIME_DIR}"
